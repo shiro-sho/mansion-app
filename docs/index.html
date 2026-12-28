@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#0b57d0" />
+  <title>マンション管理</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <!-- Google Material Icons 準拠インラインSVG定義 -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none;">
+    <symbol id="i-apartment" viewBox="0 0 24 24"><path d="M17 11V3H7v4H3v14h8v-4h2v4h8V11h-4zM7 19H5v-2h2v2zm0-4H5v-2h2v2zm0-4H5V9h2v2zm4 4H9v-2h2v2zm0-4H9V9h2v2zm0-4H9V5h2v2zm4 8h-2v-2h2v2zm0-4h-2V9h2v2zm0-4h-2V5h2v2zm4 12h-2v-2h2v2zm0-4h-2v-2h2v2z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></symbol>
+    <symbol id="i-room" viewBox="0 0 24 24"><path d="M14 6v15H3v-2h2V3h9v1h5v15h2v2h-4V6h-3zm-4 5v2h2v-2h-2z"/></symbol>
+    <symbol id="i-yen" viewBox="0 0 24 24"><path d="M13.92 11H18v2h-5v2h5v2h-5v4h-2v-4H6v-2h5v-2H6v-2h4.08L5 3h2.37L12 10.29 16.63 3H19l-5.08 8z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
+    <symbol id="i-add" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></symbol>
+    <symbol id="i-schedule" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></symbol>
+    <symbol id="i-notify" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M19 3H4.99c-1.11 0-1.98.9-1.98 2L3 19c0 1.1.88 2 1.99 2H15l6-6V5c0-1.1-.9-2-2-2zm-5 16.5V14h5.5L14 19.5z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><path d="M20 6H10v6H8V4h6V0H6v6H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2z"/></symbol>
+    <symbol id="i-call" viewBox="0 0 24 24"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></symbol>
+    <symbol id="i-chevron-l" viewBox="0 0 24 24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></symbol>
+    <symbol id="i-bike" viewBox="0 0 24 24"><path d="M15.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM5 12c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5-2.2-5-5-5zm0 8.5c-1.9 0-3.5-1.6-3.5-3.5s1.6-3.5 3.5-3.5 3.5 1.6 3.5 3.5-1.6 3.5-3.5 3.5zm5.8-10 2.4-2.4.8.8c1.3 1.3 3 2.1 5.1 2.1V9c-1.5 0-2.7-.6-3.6-1.5l-1.9-1.9c-.5-.4-1-.6-1.6-.6s-1.1.2-1.4.6L7.8 8.4c-.4.4-.6.9-.6 1.4 0 .6.2 1.1.6 1.4L11 14v5h2v-6.2l-2.2-2.3zM19 12c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5-2.2-5-5-5zm0 8.5c-1.9 0-3.5-1.6-3.5-3.5s1.6-3.5 3.5-3.5 3.5 1.6 3.5 3.5-1.6 3.5-3.5 3.5z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.027 7.027 0 0 0-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></symbol>
+  </svg>
+
+  <div class="app-shell">
+    <!-- ログイン画面 -->
+    <div class="auth-screen" id="auth-screen">
+      <div class="auth-card">
+        <div class="auth-logo"><svg class="ico" style="width:28px;height:28px;"><use href="#i-apartment"/></svg></div>
+        <h1 class="auth-title" id="auth-app-title">マンション管理</h1>
+        <p class="auth-desc">許可されたアカウントでログインしてください</p>
+
+        <div class="auth-err" id="auth-err"></div>
+
+        <!-- Googleログイン（GOOGLE_CLIENT_ID 設定時に表示） -->
+        <div id="google-login-wrap" style="display:none;text-align:center;">
+          <div id="google-btn-slot" style="display:flex;justify-content:center;"></div>
+          <div class="auth-divider">または合言葉でログイン</div>
+        </div>
+
+        <!-- 合言葉ログイン（初期セットアップ後すぐ使える方式） -->
+        <form onsubmit="loginWithPasscode(event)">
+          <div class="field">
+            <label>合言葉（パスコード）</label>
+            <input id="login-passcode" type="password" autocomplete="current-password" placeholder="管理用の合言葉を入力" required />
+          </div>
+          <button class="btn btn-filled btn-full" id="btn-login-submit" type="submit">ログイン</button>
+        </form>
+
+        <div style="text-align:center;margin-top:16px;">
+          <button class="btn btn-text btn-sm" type="button" onclick="openSettingsSheet()">
+            <svg class="ico ico-xs"><use href="#i-settings"/></svg> 接続先（GAS URL）を設定
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- トップアプリバー -->
+    <header class="appbar">
+      <div class="appbar-left">
+        <div class="appbar-logo"><svg class="ico"><use href="#i-apartment"/></svg></div>
+        <div style="min-width:0;">
+          <div class="appbar-title" id="top-title">ホーム</div>
+          <div class="appbar-sub" id="top-sub">読み込み中...</div>
+        </div>
+      </div>
+      <div class="appbar-actions">
+        <button class="icon-btn" id="btn-refresh" type="button" onclick="refreshData(true)" title="最新データに更新">
+          <svg class="ico"><use href="#i-refresh"/></svg>
+        </button>
+        <button class="icon-btn" type="button" onclick="openSettingsSheet()" title="接続設定・ログアウト">
+          <svg class="ico"><use href="#i-settings"/></svg>
+        </button>
+      </div>
+    </header>
+    <div class="loading-bar" id="loading-bar"></div>
+
+    <!-- メインコンテンツ -->
+    <main class="main-scroll" id="main-scroll">
+      <!-- TAB 1: ホーム -->
+      <section id="tab-home" class="tab-pane active">
+        <div id="home-dunning-area"></div>
+
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="stat-lbl" id="kpi-month-lbl">今月の入金済み</div>
+            <div class="stat-val" style="color:var(--md-tertiary);" id="kpi-paid">-</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">部屋の稼働状況</div>
+            <div class="stat-val" style="font-size:14.5px;line-height:1.45;" id="kpi-occupancy">-</div>
+          </div>
+        </div>
+
+        <div id="home-unknown-area"></div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><svg class="ico ico-sm" style="color:var(--md-error);"><use href="#i-schedule"/></svg> 未入金の部屋（過去月を含む）</div>
+            <span class="chip chip-error" id="home-unpaid-count">0室</span>
+          </div>
+          <div class="card-sub">入金は通帳写真をMuseに送ると自動で反映されます。各行をタップすると詳細・連絡先を確認できます。</div>
+          <div id="home-unpaid-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><svg class="ico ico-sm" style="color:var(--md-primary);"><use href="#i-note"/></svg> 対応中のメモ・修理</div>
+            <button class="btn btn-text btn-sm" type="button" onclick="openAddMemoSheet('')">＋ メモ追加</button>
+          </div>
+          <div id="home-memo-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 部屋・入居者 -->
+      <section id="tab-rooms" class="tab-pane">
+        <div class="search-wrap">
+          <svg class="ico ico-sm"><use href="#i-search"/></svg>
+          <input class="search-input" id="room-search" type="search" placeholder="部屋番号・お名前・職業・保証会社・メモで検索" oninput="renderRooms()" />
+        </div>
+        <div class="filter-row" id="room-filters">
+          <button class="filter-chip active" type="button" onclick="setRoomFilter('all', this)">すべて</button>
+          <button class="filter-chip" type="button" onclick="setRoomFilter('入居中', this)">入居中</button>
+          <button class="filter-chip" type="button" onclick="setRoomFilter('未入金', this)">未入金あり</button>
+          <button class="filter-chip" type="button" onclick="setRoomFilter('空室', this)">空室</button>
+          <button class="filter-chip" type="button" onclick="setRoomFilter('修理中', this)">修理中</button>
+          <button class="filter-chip" type="button" onclick="setRoomFilter('退去予定', this)">退去予定</button>
+        </div>
+        <div id="rooms-list"></div>
+      </section>
+
+      <!-- TAB 3: 家賃 -->
+      <section id="tab-payments" class="tab-pane">
+        <div class="month-bar">
+          <button class="month-nav-btn" id="btn-prev-month" type="button" onclick="changeMonth(-1)" aria-label="前の月">
+            <svg class="ico"><use href="#i-chevron-l"/></svg>
+          </button>
+          <div class="month-center">
+            <div class="month-title" id="pay-month-title">-</div>
+            <div class="month-sub" id="pay-month-sub">-</div>
+          </div>
+          <button class="month-nav-btn" id="btn-next-month" type="button" onclick="changeMonth(1)" aria-label="次の月">
+            <svg class="ico"><use href="#i-chevron"/></svg>
+          </button>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="stat-lbl">この月の入金合計</div>
+            <div class="stat-val" style="color:var(--md-tertiary);font-size:17px;" id="pay-sum-ok">¥0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-lbl">この月の未入金合計</div>
+            <div class="stat-val" style="color:var(--md-error);font-size:17px;" id="pay-sum-ng">¥0</div>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <button class="filter-chip active" type="button" onclick="setPayFilter('all', this)">すべて</button>
+          <button class="filter-chip" type="button" onclick="setPayFilter('unpaid', this)">未入金のみ</button>
+          <button class="filter-chip" type="button" onclick="setPayFilter('paid', this)">入金済みのみ</button>
+        </div>
+
+        <div style="font-size:11.5px;color:var(--md-on-surface-variant);margin:0 4px 8px;">
+          ※通常はMuseの通帳写真から自動反映されます。現金手渡し・返金・誤りの修正など例外時だけ、各行をタップして変更できます。
+        </div>
+        <div id="payments-list"></div>
+      </section>
+
+      <!-- TAB 4: 管理・書類 -->
+      <section id="tab-docs" class="tab-pane">
+        <div class="seg-bar">
+          <button class="seg-btn active" type="button" onclick="setDocsSub('docs', this)">定型書類</button>
+          <button class="seg-btn" type="button" onclick="setDocsSub('pins', this)">ポスト番号</button>
+          <button class="seg-btn" type="button" onclick="setDocsSub('bikes', this)">自転車シール</button>
+          <button class="seg-btn" type="button" onclick="setDocsSub('archive', this)">過去の入居</button>
+        </div>
+
+        <div id="docs-sub-docs"></div>
+        <div id="docs-sub-pins" style="display:none;"></div>
+        <div id="docs-sub-bikes" style="display:none;"></div>
+        <div id="docs-sub-archive" style="display:none;"></div>
+      </section>
+    </main>
+
+    <!-- 部屋追加FAB -->
+    <button class="fab" id="fab-add-room" type="button" onclick="openRoomEditor(null)">
+      <svg class="ico ico-sm"><use href="#i-add"/></svg> 部屋を追加
+    </button>
+
+    <!-- Snackbar（元に戻す） -->
+    <div class="snackbar" id="snackbar">
+      <span id="snackbar-text">更新しました</span>
+      <button type="button" id="snackbar-undo">元に戻す</button>
+    </div>
+
+    <!-- 下部ナビゲーション -->
+    <nav class="navbar">
+      <button class="nav-item active" data-tab="home" type="button" onclick="switchTab('home')">
+        <span class="nav-pill"><svg class="ico"><use href="#i-home"/></svg><span class="nav-dot" id="nav-home-dot" style="display:none;"></span></span>
+        <span>ホーム</span>
+      </button>
+      <button class="nav-item" data-tab="rooms" type="button" onclick="switchTab('rooms')">
+        <span class="nav-pill"><svg class="ico"><use href="#i-room"/></svg></span>
+        <span>部屋・入居</span>
+      </button>
+      <button class="nav-item" data-tab="payments" type="button" onclick="switchTab('payments')">
+        <span class="nav-pill"><svg class="ico"><use href="#i-yen"/></svg></span>
+        <span>家賃</span>
+      </button>
+      <button class="nav-item" data-tab="docs" type="button" onclick="switchTab('docs')">
+        <span class="nav-pill"><svg class="ico"><use href="#i-folder"/></svg></span>
+        <span>管理・書類</span>
+      </button>
+    </nav>
+
+    <!-- ボトムシート：部屋詳細＆編集 -->
+    <div class="overlay" id="sheet-room" onclick="if(event.target===this) tryCloseRoomSheet()">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div class="sheet-title" id="rs-title">部屋の詳細・編集</div>
+          <button class="btn btn-text btn-sm" type="button" onclick="tryCloseRoomSheet()">閉じる</button>
+        </div>
+        <div id="rs-quick-area"></div>
+        <form id="room-form" onsubmit="saveRoom(event)">
+          <input type="hidden" id="rf-orig-id" />
+          <div class="row-2">
+            <div class="field">
+              <label>部屋番号</label>
+              <input id="rf-room" required placeholder="例: 203" oninput="markRoomDirty()" />
+            </div>
+            <div class="field">
+              <label>部屋の状態</label>
+              <select id="rf-status" onchange="markRoomDirty()">
+                <option value="入居中">入居中</option>
+                <option value="空室">空室（募集中）</option>
+                <option value="修理中">修理中</option>
+                <option value="退去予定">退去予定</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>契約者のお名前</label>
+              <input id="rf-name" placeholder="例: 山田 太郎" oninput="markRoomDirty()" />
+            </div>
+            <div class="field">
+              <label>フリガナ（自動照合用）</label>
+              <input id="rf-kana" placeholder="例: ヤマダ タロウ" oninput="markRoomDirty()" />
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>法人名・屋号（あれば）</label>
+              <input id="rf-company" placeholder="例: 株式会社〇〇" oninput="markRoomDirty()" />
+            </div>
+            <div class="field">
+              <label>ご職業・学校など</label>
+              <input id="rf-job" placeholder="例: 会社員 / 大学生" oninput="markRoomDirty()" />
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>
+                <span>生年月日</span>
+                <span id="rf-age-preview" style="color:var(--md-primary);"></span>
+              </label>
+              <input id="rf-birth" type="date" oninput="markRoomDirty(); updateAgePreview();" />
+            </div>
+            <div class="field">
+              <label>退去予定日（入力で自動切替）</label>
+              <input id="rf-moveout-date" type="date" oninput="markRoomDirty(); syncPlannedMoveOut();" />
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>家賃（円）</label>
+              <input id="rf-rent" type="number" min="0" placeholder="40000" oninput="markRoomDirty(); updateTotalPreview();" />
+            </div>
+            <div class="field">
+              <label>
+                <span>管理費（円）</span>
+                <span id="rf-total-preview" style="color:var(--md-tertiary);"></span>
+              </label>
+              <input id="rf-mgmt" type="number" min="0" placeholder="0" oninput="markRoomDirty(); updateTotalPreview();" />
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>保証会社 / 保証人</label>
+              <input id="rf-guarantor" placeholder="例: 全保連" oninput="markRoomDirty()" />
+            </div>
+            <div class="field">
+              <label>主連絡先（電話）</label>
+              <input id="rf-phone" placeholder="090-0000-0000" oninput="markRoomDirty()" />
+            </div>
+          </div>
+          <div class="field">
+            <label>副連絡先（親族・事務所など）</label>
+            <input id="rf-phone-sub" placeholder="例: 事務所 082-000-0000" oninput="markRoomDirty()" />
+          </div>
+          <div class="field">
+            <label>振込時の名義（ご家族・会社などご本人と違う場合）</label>
+            <input id="rf-payer" placeholder="例: タナカ ジュンコ / ゼンホレン" oninput="markRoomDirty()" />
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>契約開始日</label>
+              <input id="rf-start" type="date" oninput="markRoomDirty()" />
+            </div>
+            <div class="field">
+              <label>鍵代の支払状況</label>
+              <select id="rf-key" onchange="markRoomDirty()">
+                <option value="支払済">支払済</option>
+                <option value="未払い">未払い</option>
+                <option value="確認中">確認中</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>ポスト暗証（右回し）</label>
+              <input id="rf-pin-r" placeholder="例: 3" oninput="markRoomDirty()" />
+            </div>
+            <div class="field">
+              <label>ポスト暗証（左回し）</label>
+              <input id="rf-pin-l" placeholder="例: 4" oninput="markRoomDirty()" />
+            </div>
+          </div>
+          <div class="field">
+            <label>仲介不動産会社</label>
+            <input id="rf-agency" placeholder="例: 〇〇不動産" oninput="markRoomDirty()" />
+          </div>
+          <div class="field">
+            <label>契約・設備メモ</label>
+            <textarea id="rf-note" rows="2" placeholder="清掃規定や特記事項など" oninput="markRoomDirty()"></textarea>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;">
+            <button class="btn btn-danger-tonal btn-sm" id="btn-room-moveout" type="button" onclick="askMoveOut()">退去済みにする</button>
+            <button class="btn btn-filled" id="btn-room-save" type="submit">保存する</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ボトムシート：督促状の作成プレビュー -->
+    <div class="overlay" id="sheet-dunning" onclick="if(event.target===this) closeOverlay('sheet-dunning')">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div class="sheet-title" style="color:var(--md-error);">督促状の作成（内容確認）</div>
+          <button class="btn btn-text btn-sm" type="button" onclick="closeOverlay('sheet-dunning')">閉じる</button>
+        </div>
+        <div style="font-size:12px;color:var(--md-on-surface-variant);margin-bottom:10px;">
+          以下の内容で定型Googleドキュメントを自動作成し、対応メモに記録します。
+        </div>
+        <div class="letter-box" id="dunning-preview"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-outlined btn-sm" type="button" onclick="closeOverlay('sheet-dunning')">キャンセル</button>
+          <button class="btn btn-danger btn-sm" id="btn-dunning-confirm" type="button">
+            <svg class="ico ico-xs"><use href="#i-doc"/></svg> Googleドキュメントで作成
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ボトムシート：家賃の例外修正 -->
+    <div class="overlay" id="sheet-pay" onclick="if(event.target===this) closeOverlay('sheet-pay')">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div class="sheet-title" id="ps-title">入金の詳細・例外修正</div>
+          <button class="btn btn-text btn-sm" type="button" onclick="closeOverlay('sheet-pay')">閉じる</button>
+        </div>
+        <p style="font-size:12px;color:var(--md-on-surface-variant);margin:0 0 12px;">
+          普段の銀行振込は通帳写真をMuseへ送ると自動で反映されます。現金受取・返金・誤りの訂正など<strong>例外の時だけ</strong>こちらから変更してください。
+        </p>
+        <div id="ps-body"></div>
+      </div>
+    </div>
+
+    <!-- ボトムシート：メモ追加 -->
+    <div class="overlay" id="sheet-memo" onclick="if(event.target===this) closeOverlay('sheet-memo')">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div class="sheet-title">修理・対応メモの追加</div>
+          <button class="btn btn-text btn-sm" type="button" onclick="closeOverlay('sheet-memo')">閉じる</button>
+        </div>
+        <form onsubmit="saveMemo(event)">
+          <div class="row-2">
+            <div class="field">
+              <label>対象部屋</label>
+              <select id="mf-room"></select>
+            </div>
+            <div class="field">
+              <label>分類</label>
+              <select id="mf-cat">
+                <option value="修理">修理</option>
+                <option value="連絡・催促">連絡・催促</option>
+                <option value="入退去">入退去</option>
+                <option value="その他">その他</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>内容</label>
+            <textarea id="mf-text" required rows="3" placeholder="例: 洗面台の水漏れ修理を業者へ依頼"></textarea>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button class="btn btn-outlined btn-sm" type="button" onclick="closeOverlay('sheet-memo')">キャンセル</button>
+            <button class="btn btn-filled btn-sm" type="submit">追加する</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ボトムシート：書類／自転車シール追加・編集 -->
+    <div class="overlay" id="sheet-doc" onclick="if(event.target===this) closeOverlay('sheet-doc')">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div class="sheet-title" id="ds-title">追加・編集</div>
+          <button class="btn btn-text btn-sm" type="button" onclick="closeOverlay('sheet-doc')">閉じる</button>
+        </div>
+        <div id="ds-body"></div>
+      </div>
+    </div>
+
+    <!-- ボトムシート：接続設定・ログアウト -->
+    <div class="overlay" id="sheet-settings" onclick="if(event.target===this) closeOverlay('sheet-settings')">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div class="sheet-title">アプリ設定</div>
+          <button class="btn btn-text btn-sm" type="button" onclick="closeOverlay('sheet-settings')">閉じる</button>
+        </div>
+        <form onsubmit="saveSettings(event)">
+          <div class="field">
+            <label>GAS ウェブアプリURL</label>
+            <input id="sf-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+          <div class="field">
+            <label>GoogleクライアントID（Googleログインを使う場合）</label>
+            <input id="sf-client-id" placeholder="xxxx.apps.googleusercontent.com" />
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;">
+            <button class="btn btn-danger-tonal btn-sm" type="button" onclick="logout()">
+              <svg class="ico ico-xs"><use href="#i-logout"/></svg> ログアウト
+            </button>
+            <button class="btn btn-filled btn-sm" type="submit">設定を保存</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 2段階確認ダイアログ -->
+    <div class="dialog-overlay" id="confirm-dialog">
+      <div class="dialog">
+        <h4 id="cd-title">確認</h4>
+        <p id="cd-body">実行してよろしいですか？</p>
+        <div class="dialog-actions">
+          <button class="btn btn-text" type="button" onclick="closeDialog()">キャンセル</button>
+          <button class="btn btn-danger" id="cd-ok" type="button">実行する</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
