@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./icon.svg" />
   <link rel="preconnect" href="https://script.google.com" crossorigin />
   <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
-  <link rel="stylesheet" href="./styles.css?v=20261229" />
+  <link rel="stylesheet" href="./styles.css?v=20261229c" />
 </head>
 <body>
   <!-- Google Material Icons 準拠インラインSVG定義 -->
@@ -116,6 +116,7 @@
         </div>
 
         <div id="home-unknown-area"></div>
+        <div id="home-missing-area"></div>
 
         <div class="card">
           <div class="card-head">
@@ -248,6 +249,7 @@
         <div id="rs-quick-area"></div>
         <form id="room-form" onsubmit="saveRoom(event)">
           <input type="hidden" id="rf-orig-id" />
+          <div class="missing-box" id="rf-missing" style="display:none;"></div>
           <div class="row-2">
             <div class="field">
               <label>部屋番号</label>
@@ -483,6 +485,8 @@
       <div class="dialog">
         <h4 id="cd-title">確認</h4>
         <p id="cd-body">実行してよろしいですか？</p>
+        <div id="cd-extra"></div>
+        <div id="cd-err" style="font-size:12.5px;font-weight:700;color:var(--md-error);margin-bottom:10px;"></div>
         <div class="dialog-actions">
           <button class="btn btn-text" type="button" onclick="closeDialog()">キャンセル</button>
           <button class="btn btn-danger" id="cd-ok" type="button">実行する</button>
@@ -492,6 +496,6 @@
   </div>
 
   <script src="./config.js?v=20261229"></script>
-  <script src="./app.js?v=20261229"></script>
+  <script src="./app.js?v=20261229c"></script>
 </body>
 </html>

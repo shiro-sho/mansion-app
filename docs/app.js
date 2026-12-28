@@ -300,7 +300,7 @@ function saveCache() {
       out.payments = {};
       Object.keys(r.payments || {}).forEach((ym) => {
         const p = r.payments[ym];
-        out.payments[ym] = pick(p, ['contractId', 'billedAmount', 'date', 'status', 'dunningCreatedAt']);
+        out.payments[ym] = pick(p, ['contractId', 'billedAmount', 'paidAmount', 'date', 'status', 'dunningCreatedAt']);
         if (p.tenant) out.payments[ym].tenant = p.tenant;
       });
       return out;
@@ -609,23 +609,57 @@ function billedOf(r, ym) {
   return (r.payments && r.payments[ym] && r.payments[ym].billedAmount) || ((Number(r.rent) || 0) + (Number(r.mgmt) || 0));
 }
 
-// 支払期限を過ぎた未入金の月だけを返す（期限前の翌月分と、以前の入居者の分は含めない）
+// 一部だけ入金されている月の入金額（なければ 0）
+function partialPaid(p) {
+  return p && p.status === '未入金' ? (Number(p.paidAmount) || 0) : 0;
+}
+
+// あといくら未入金か
+function restOf(r, ym) {
+  return Math.max(0, billedOf(r, ym) - partialPaid(r.payments && r.payments[ym]));
+}
+
+function restLabel(r, ym) {
+  return `あと¥${restOf(r, ym).toLocaleString()}`;
+}
+
+// 契約開始月より前の月か（今の入居者の未入金として数えない）
+function isBeforeStart(r, ym) {
+  return Boolean(r.startDate) && r.startDate.slice(0, 7) > ym;
+}
+
+// 支払期限を過ぎた未入金の月だけを返す（期限前の翌月分、契約開始前、以前の入居者の分は含めない）
 function getUnpaidMonths(room) {
   if (!isOccupiedStatus(room.status)) return [];
   return appData.months.filter((ym) => {
     const p = room.payments && room.payments[ym];
-    return p && !p.tenant && p.status === '未入金' && isPastDue(ym);
+    return p && !p.tenant && p.status === '未入金' && isPastDue(ym) && !isBeforeStart(room, ym);
   });
 }
 
 // 家賃タブに出す行。請求対象でない月（契約前・退去予定後・空室）は null
 function paymentOf(r, ym) {
   const p = r.payments && r.payments[ym];
+  if (p && !p.tenant && p.status === '未入金' && !partialPaid(p) && isBeforeStart(r, ym)) return null;
   if (p) return p;
   if (!isOccupiedStatus(r.status)) return null;
   if (r.startDate && r.startDate.slice(0, 7) > ym) return null;
   if (r.plannedMoveOut && r.plannedMoveOut.slice(0, 7) < ym) return null;
   return { status: '未入金', date: '', note: '', billedAmount: (Number(r.rent) || 0) + (Number(r.mgmt) || 0) };
+}
+
+/* 入居中の部屋に必要な情報
+ *  must: 家賃の計算に使うため、新しい入居では入力しないと保存できない項目 */
+const REQUIRED_INFO = [
+  { id: 'rf-name', label: '契約者のお名前', must: true, ok: (r) => r.name },
+  { id: 'rf-start', label: '契約開始日', must: true, ok: (r) => r.startDate },
+  { id: 'rf-rent', label: '家賃', must: true, ok: (r) => Number(r.rent) > 0 },
+  { id: 'rf-phone', label: '電話番号', must: false, ok: (r) => r.phone },
+  { id: 'rf-payer', label: '振込時の名義（またはフリガナ）', must: false, ok: (r) => r.payer || r.kana }
+];
+
+function missingInfo(r) {
+  return isOccupiedStatus(r.status) ? REQUIRED_INFO.filter((x) => !x.ok(r)) : [];
 }
 
 function clone(v) {
@@ -675,13 +709,21 @@ function hideSnackbar() {
   document.getElementById('snackbar').classList.remove('show');
 }
 
-function openDialog(title, body, okLabel, onOk, isDanger = true) {
+// extra.html: 追加の入力欄 / extra.check(): 入力の不備があれば案内文を返す（空なら実行）
+function openDialog(title, body, okLabel, onOk, isDanger = true, extra = {}) {
+  document.getElementById('cd-extra').innerHTML = extra.html || '';
+  document.getElementById('cd-err').textContent = '';
   document.getElementById('cd-title').textContent = title;
   document.getElementById('cd-body').textContent = body;
   const ok = document.getElementById('cd-ok');
   ok.textContent = okLabel;
   ok.className = isDanger ? 'btn btn-danger' : 'btn btn-filled';
   ok.onclick = () => {
+    const problem = extra.check ? extra.check() : '';
+    if (problem) {
+      document.getElementById('cd-err').textContent = problem;
+      return;
+    }
     closeDialog();
     if (onOk) onOk();
   };
@@ -769,7 +811,7 @@ function renderHome() {
 
   // 3ヶ月以上未入金（督促状対象）
   document.getElementById('home-dunning-area').innerHTML = unpaidAll.filter((x) => x.unpaid.length >= 3).map(({ r, unpaid }) => {
-    const total = unpaid.reduce((acc, m) => acc + billedOf(r, m), 0);
+    const total = unpaid.reduce((acc, m) => acc + restOf(r, m), 0);
     const hasCreated = unpaid.some((m) => r.payments[m].dunningCreatedAt);
     return `
       <div class="card" style="background:var(--md-error-container);border-color:#f2b8b5;">
@@ -802,7 +844,8 @@ function renderHome() {
     uList.innerHTML = '<div style="font-size:12.5px;color:var(--md-tertiary);font-weight:600;padding:6px 0;display:flex;align-items:center;gap:6px;"><svg class="ico ico-sm"><use href="#i-check"/></svg> 過去月を含め、未入金はありません</div>';
   } else {
     uList.innerHTML = unpaidAll.map(({ r, unpaid }) => {
-      const sum = unpaid.reduce((acc, m) => acc + billedOf(r, m), 0);
+      const sum = unpaid.reduce((acc, m) => acc + restOf(r, m), 0);
+      const label = (m) => formatMonthShort(m) + (partialPaid(r.payments[m]) ? `（${restLabel(r, m)}）` : '');
       const bCls = unpaid.length >= 3 ? 'chip-error' : (unpaid.length === 2 ? 'chip-warn' : 'chip-neutral');
       return `
         <div class="list-row clickable" onclick="openRoomEditor(${jsArg(r.roomId)})">
@@ -812,7 +855,7 @@ function renderHome() {
               <span class="chip ${bCls}" style="font-size:10.5px;padding:1px 8px;">${unpaid.length}ヶ月未入金</span>
             </div>
             <div style="font-size:12px;color:var(--md-on-surface-variant);margin-top:2px;">
-              ${esc(unpaid.map(formatMonthShort).join('・'))} ／ 計 ¥${sum.toLocaleString()}
+              ${esc(unpaid.map(label).join('・'))} ／ 計 ¥${sum.toLocaleString()}
             </div>
           </div>
           <svg class="ico ico-sm" style="color:#747775;"><use href="#i-chevron"/></svg>
@@ -820,6 +863,28 @@ function renderHome() {
       `;
     }).join('');
   }
+
+  // 入力が必要な情報（起動直後の前回データには電話番号などが無いため、最新を読み込んでから出す）
+  const lacking = dataPartial ? [] : appData.rooms
+    .map((r) => ({ r, miss: missingInfo(r) }))
+    .filter((x) => x.miss.length)
+    .sort((a, b) => b.miss.filter((m) => m.must).length - a.miss.filter((m) => m.must).length);
+  document.getElementById('home-missing-area').innerHTML = !lacking.length ? '' : `
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title"><svg class="ico ico-sm" style="color:var(--md-warn);"><use href="#i-warn"/></svg> 入力が必要な情報</div>
+        <span class="chip chip-warn">${lacking.length}室</span>
+      </div>
+      <div class="card-sub">タップすると入力画面が開きます。「必須」は未入金の計算に使う項目です。</div>
+      ${lacking.map(({ r, miss }) => `
+        <div class="list-row clickable" onclick="openRoomEditor(${jsArg(r.roomId)}, null, true)">
+          <div style="min-width:0;">
+            <div style="font-size:13.5px;font-weight:700;">${esc(formatRoomLabel(r.roomId))}${r.name ? '・' + esc(r.name) : ''}</div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;">${miss.map((m) => `<span class="chip ${m.must ? 'chip-error' : 'chip-neutral'}" style="font-size:10.5px;padding:1px 8px;">${m.must ? '必須：' : ''}${esc(m.label)}</span>`).join('')}</div>
+          </div>
+          <svg class="ico ico-sm" style="color:#747775;"><use href="#i-chevron"/></svg>
+        </div>`).join('')}
+    </div>`;
 
   // 対応中メモ
   const openMemos = appData.memos.filter((m) => !m.done);
@@ -855,7 +920,7 @@ const UNKNOWN_TEXT = {
   amount: {
     title: '家賃と金額が違う振込がありました',
     body: '家賃の金額と合わないため、記録してよいか確認してください。',
-    foot: '※記録すると、一番古い未入金の月が入金済みになり、振込額がメモに残ります'
+    foot: '※記録すると、一番古い未入金の月から順に充てます。足りない分は「あと○円」と表示されます'
   },
   multi: {
     title: 'どの部屋の分か確認が必要な振込です',
@@ -933,8 +998,13 @@ async function assignUnknownDeposit(txnHash) {
       removeUnknown(d, txnHash);
       roomIds.forEach((id) => {
         const r = d.rooms.find((x) => x.roomId === id);
-        const ym = r && Object.keys(r.payments || {}).sort().find((m) => r.payments[m].status === '未入金' && !r.payments[m].tenant);
-        if (ym) Object.assign(r.payments[ym], { status: '入金済', date: shortDate(u.date) });
+        const ym = r && Object.keys(r.payments || {}).sort().find((m) => r.payments[m].status === '未入金' && !r.payments[m].tenant && !isBeforeStart(r, m));
+        if (!ym) return;
+        // 正確な割り当てはGASが行い、直後の応答で置き換わる
+        const short = roomIds.length === 1 && Number(u.amount) < restOf(r, ym) - 500;
+        Object.assign(r.payments[ym], short
+          ? { paidAmount: partialPaid(r.payments[ym]) + Number(u.amount), date: shortDate(u.date) }
+          : { status: '入金済', date: shortDate(u.date) });
       });
     },
     undo: {
@@ -1055,7 +1125,27 @@ function renderRooms() {
   });
 }
 
-function markRoomDirty() { roomDirty = true; }
+function markRoomDirty() {
+  roomDirty = true;
+  updateMissingInfo();
+}
+
+// 編集画面で、未入力の必要項目に印を付ける（入力するとその場で消える）
+function updateMissingInfo() {
+  const miss = missingInfo(readRoomForm());
+  REQUIRED_INFO.forEach((x) => {
+    document.getElementById(x.id).closest('.field').classList.toggle('missing', miss.includes(x));
+  });
+  const box = document.getElementById('rf-missing');
+  box.style.display = miss.length ? 'block' : 'none';
+  box.textContent = miss.length ? `未入力：${miss.map((m) => m.label + (m.must ? '（必須）' : '')).join('、')}` : '';
+}
+
+function focusRoomField(id) {
+  const el = document.getElementById(id);
+  el.scrollIntoView({ block: 'center' });
+  el.focus({ preventScroll: true });
+}
 
 function updateAgePreview() {
   const age = calcAge(document.getElementById('rf-birth').value);
@@ -1072,6 +1162,7 @@ function syncPlannedMoveOut() {
   const sel = document.getElementById('rf-status');
   if (dt && sel.value === '入居中') sel.value = '退去予定';
   else if (!dt && sel.value === '退去予定') sel.value = '入居中';
+  updateMissingInfo();
 }
 
 // 編集画面の入力欄とデータ項目の対応
@@ -1089,6 +1180,7 @@ function fillRoomForm(v) {
   });
   updateAgePreview();
   updateTotalPreview();
+  updateMissingInfo();
 }
 
 function readRoomForm() {
@@ -1100,7 +1192,8 @@ function readRoomForm() {
 }
 
 // draft: 保存に失敗したときに、入力していた内容を復元して開き直す
-async function openRoomEditor(roomId, draft) {
+// toMissing: 開いたときに、最初の未入力項目まで移動する
+async function openRoomEditor(roomId, draft, toMissing) {
   if (!(await ensureFresh())) return;
   const r = roomId ? appData.rooms.find((x) => x.roomId === roomId) : null;
   if (roomId && !r) return;
@@ -1112,6 +1205,8 @@ async function openRoomEditor(roomId, draft) {
   fillRoomForm(draft || r || { status: '空室', rent: 40000, mgmt: 0, keyStatus: '確認中' });
   renderRoomQuick(r);
   document.getElementById('sheet-room').classList.add('open');
+  const first = toMissing && r ? missingInfo(r)[0] : null;
+  if (first) focusRoomField(first.id);
 }
 
 function renderRoomQuick(r) {
@@ -1126,10 +1221,11 @@ function renderRoomQuick(r) {
   const histPills = isOccupiedStatus(r.status)
     ? appData.months.slice(-6).map((ym) => {
         const p = r.payments && r.payments[ym];
-        if (!p || p.tenant) return '';
+        if (!p || p.tenant || (p.status === '未入金' && !partialPaid(p) && isBeforeStart(r, ym))) return '';
         const label = esc(formatMonthShort(ym));
         if (p.status === '入金済') return `<span class="chip chip-green" style="font-size:10.5px;">${label} 済(${esc(p.date)})</span>`;
         if (p.status === '返金済') return `<span class="chip chip-neutral" style="font-size:10.5px;">${label} 返金済</span>`;
+        if (partialPaid(p)) return `<span class="chip chip-warn" style="font-size:10.5px;">${label} ${restLabel(r, ym)}</span>`;
         if (!isPastDue(ym)) return `<span class="chip chip-neutral" style="font-size:10.5px;">${label} 期限 ${dueDateLabel(ym)}</span>`;
         return `<span class="chip chip-error" style="font-size:10.5px;">${label} 未入金</span>`;
       }).join(' ')
@@ -1205,6 +1301,39 @@ function saveRoom(e) {
     showSnackbar('退去の手続きは、左下の「退去済みにする」から行ってください');
     return;
   }
+  if (form.status === '退去予定' && !form.plannedMoveOut) {
+    showSnackbar('退去予定日を入力してください');
+    focusRoomField('rf-moveout-date');
+    return;
+  }
+  if (form.plannedMoveOut && form.startDate && form.plannedMoveOut < form.startDate) {
+    showSnackbar('退去予定日が契約開始日より前になっています');
+    focusRoomField('rf-moveout-date');
+    return;
+  }
+  const miss = missingInfo(form);
+  // 新しい入居では必須項目を空のまま保存できない。入居中の部屋では、入っていた必須項目を空にできない
+  const isNewTenant = !prevRoom || !prevRoom.contractId;
+  const blocked = miss.filter((m) => m.must && (isNewTenant || m.ok(prevRoom)));
+  if (blocked.length) {
+    showSnackbar(`${blocked.map((m) => m.label).join('・')}を入力してください`);
+    focusRoomField(blocked[0].id);
+    return;
+  }
+  if (miss.length) {
+    openDialog(
+      '未入力の項目があります',
+      `${miss.map((m) => m.label).join('、')}が未入力です。分からない場合はこのまま保存できます。入力するまでホーム画面に表示します。`,
+      'このまま保存',
+      () => commitRoomForm(form, prevRoom, origId),
+      false
+    );
+    return;
+  }
+  commitRoomForm(form, prevRoom, origId);
+}
+
+function commitRoomForm(form, prevRoom, origId) {
   // 退去予定日の有無と部屋の状態をそろえる
   if (form.plannedMoveOut && form.status === '入居中') form.status = '退去予定';
   else if (!form.plannedMoveOut && form.status === '退去予定') form.status = '入居中';
@@ -1248,9 +1377,16 @@ function askMoveOut() {
   const roomId = document.getElementById('rf-orig-id').value;
   const r = clone(appData.rooms.find((x) => x.roomId === roomId));
   if (!r) return;
+  const today = jstToday();
+  const unpaid = getUnpaidMonths(r);
+  const owed = unpaid.reduce((acc, ym) => acc + restOf(r, ym), 0);
+  const val = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+  let endDate = '';
+  let startDate = '';
   openDialog(
     `${formatRoomLabel(r.roomId)}を退去済みにしますか？`,
-    `${r.name}様の契約を「管理・書類 ＞ 過去の入居」へ移し、部屋を「空室」にします。過去の記録は消えません。`,
+    `${r.name}様の契約を「管理・書類 ＞ 過去の入居」へ移し、部屋を「空室」にします。過去の記録は消えません。${
+      owed ? `【未入金があります】${unpaid.map(formatMonthShort).join('・')} 計¥${owed.toLocaleString()}。空室にするとホームの未入金一覧に出なくなります。` : ''}`,
     '退去済みにする',
     () => {
       roomDirty = false;
@@ -1258,25 +1394,39 @@ function askMoveOut() {
       const tempId = 'temp-' + Date.now();
       mutate({
         action: 'moveOutRoom',
-        payload: { roomId: r.roomId, nextStatus: '空室' },
+        payload: { roomId: r.roomId, nextStatus: '空室', endDate, startDate },
         text: `${formatRoomLabel(r.roomId)}を退去済みにしました`,
         apply: (d) => {
           const x = d.rooms.find((y) => y.roomId === r.roomId);
-          if (x) Object.assign(x, { status: '空室', name: '', company: '', job: '', guarantor: '', age: null, plannedMoveOut: '', note: x.roomNote || '' });
-          d.archive.unshift({ id: tempId, roomId: r.roomId, name: r.name, startDate: r.startDate, endDate: jstToday(), monthlyTotal: r.rent + r.mgmt, note: r.note });
+          if (x) Object.assign(x, { status: '空室', contractId: '', name: '', company: '', job: '', guarantor: '', age: null, startDate: '', plannedMoveOut: '', note: x.roomNote || '' });
+          d.archive.unshift({ id: tempId, roomId: r.roomId, name: r.name, startDate: r.startDate || startDate, endDate, monthlyTotal: r.rent + r.mgmt, note: r.note });
         },
         undo: {
           action: 'undoMoveOut',
           payload: (res) => res,
           apply: (d) => {
             putRoom(d, r.roomId, r);
-            const i = d.archive.findIndex((a) => a.roomId === r.roomId && a.endDate === jstToday());
+            const i = d.archive.findIndex((a) => a.roomId === r.roomId && a.endDate === endDate);
             if (i >= 0) d.archive.splice(i, 1);
           }
         }
       });
     },
-    true
+    true,
+    {
+      html: `
+        <div class="field"><label>実際の退去日（必須）</label><input id="cd-end" type="date" max="${today}" value="${esc(r.plannedMoveOut && r.plannedMoveOut <= today ? r.plannedMoveOut : '')}" /></div>
+        ${r.startDate ? '' : `<div class="field"><label>契約開始日（未入力です。分かれば入力）</label><input id="cd-start" type="date" max="${today}" /></div>`}`,
+      check: () => {
+        endDate = val('cd-end');
+        startDate = val('cd-start');
+        if (!endDate) return '退去日を入力してください';
+        if (endDate > today) return '先の日付です。退去予定日として保存してください';
+        const start = r.startDate || startDate;
+        if (start && endDate < start) return '退去日が契約開始日より前になっています';
+        return '';
+      }
+    }
   );
 }
 
@@ -1293,7 +1443,7 @@ async function openDunningSheet(roomId) {
     showSnackbar('支払期限を過ぎた未入金はありません');
     return;
   }
-  const total = unpaid.reduce((acc, ym) => acc + billedOf(r, ym), 0);
+  const total = unpaid.reduce((acc, ym) => acc + restOf(r, ym), 0);
   const monthNames = unpaid.map(formatMonthLabel).join('、');
 
   document.getElementById('dunning-preview').innerHTML = `
@@ -1369,12 +1519,13 @@ function renderPayments() {
   const paid = items.filter((x) => x.p.status === '入金済');
   const unpaid = items.filter((x) => x.p.status === '未入金');
   const sum = (list) => list.reduce((acc, x) => acc + amountOf(x), 0);
+  const partialSum = unpaid.reduce((acc, x) => acc + partialPaid(x.p), 0);
 
   document.getElementById('pay-month-sub').textContent = pastDue
     ? `入金済み ${paid.length}室 ／ 未入金 ${unpaid.length}室`
     : `支払期限 ${dueDateLabel(ym)} ／ 入金済み ${paid.length}室・これから ${unpaid.length}室`;
-  document.getElementById('pay-sum-ok').textContent = `¥${sum(paid).toLocaleString()}`;
-  document.getElementById('pay-sum-ng').textContent = `¥${sum(unpaid).toLocaleString()}`;
+  document.getElementById('pay-sum-ok').textContent = `¥${(sum(paid) + partialSum).toLocaleString()}`;
+  document.getElementById('pay-sum-ng').textContent = `¥${(sum(unpaid) - partialSum).toLocaleString()}`;
   document.getElementById('pay-sum-ng').style.color = pastDue ? 'var(--md-error)' : 'var(--md-on-surface-variant)';
   document.getElementById('pay-sum-ng-lbl').textContent = pastDue ? 'この月の未入金合計' : 'これから入金予定の合計';
 
@@ -1388,9 +1539,12 @@ function renderPayments() {
   wrap.innerHTML = rows.map((x) => {
     const { r, p } = x;
     let badge = pastDue ? '<span class="chip chip-error">未入金</span>' : '<span class="chip chip-neutral">期限前</span>';
+    const part = partialPaid(p);
+    const rest = `あと¥${Math.max(0, amountOf(x) - part).toLocaleString()}`;
+    if (part) badge = `<span class="chip chip-warn">${rest}</span>`;
     if (p.status === '入金済') badge = '<span class="chip chip-green"><svg class="ico ico-xs"><use href="#i-check"/></svg> 入金済</span>';
     if (p.status === '返金済') badge = '<span class="chip chip-neutral">返金済</span>';
-    const sub = p.date || (p.status === '未入金' ? (pastDue ? '未入金' : `期限 ${dueDateLabel(ym)}`) : '');
+    const sub = part ? `¥${part.toLocaleString()} 入金（${p.date}）` : p.date || (p.status === '未入金' ? (pastDue ? '未入金' : `期限 ${dueDateLabel(ym)}`) : '');
     const name = p.tenant ? `${p.tenant}（以前の入居者）` : (r.name || '名称未設定');
 
     return `
@@ -1421,7 +1575,8 @@ async function openPaySheet(roomId, ym) {
   const p = r && paymentOf(r, ym);
   if (!p) return;
   const total = p.billedAmount || (r.rent + r.mgmt);
-  const status = p.status === '未入金' && !isPastDue(ym) ? `入金待ち（期限 ${dueDateLabel(ym)}）` : p.status;
+  const part = partialPaid(p);
+  const status = part ? `一部入金 ¥${part.toLocaleString()}・あと¥${Math.max(0, total - part).toLocaleString()}` : p.status === '未入金' && !isPastDue(ym) ? `入金待ち（期限 ${dueDateLabel(ym)}）` : p.status;
   const change = (next) => `onclick="confirmPayChange(${jsArg(r.roomId)},${jsArg(ym)},${jsArg(next)})"`;
 
   document.getElementById('ps-title').textContent = `${formatRoomLabel(r.roomId)}（${formatMonthLabel(ym)}）`;
@@ -1465,6 +1620,7 @@ function confirmPayChange(roomId, ym, nextStatus) {
         x.payments = x.payments || {};
         x.payments[ym] = Object.assign({ billedAmount: billed, contractId: r.contractId }, x.payments[ym], {
           status: nextStatus,
+          paidAmount: nextStatus === '入金済' ? billed : 0,
           note,
           date: { '入金済': shortToday(), '返金済': shortToday() + '返金', '未入金': '' }[nextStatus]
         });
@@ -1473,7 +1629,7 @@ function confirmPayChange(roomId, ym, nextStatus) {
         action: 'updatePaymentManual',
         payload: ({ prev }) => (prev.existed === false
           ? { roomId, targetMonth: ym, removeCreated: true }
-          : { roomId, targetMonth: ym, status: prev.status, paidDate: prev.paidDate, paidAmount: prev.paidAmount, note: prev.note }),
+          : { roomId, targetMonth: ym, status: prev.status, paidDate: prev.paidDate, paidAmount: prev.paidAmount, note: prev.note, txnHash: prev.txnHash }),
         apply: (d) => {
           const x = d.rooms.find((y) => y.roomId === roomId);
           if (!x || !x.payments) return;

@@ -596,6 +596,9 @@ html, body {
   background: #fff;
 }
 .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--md-primary); border-color: var(--md-primary); }
+.field.missing input { background: var(--md-warn-container); border-color: var(--md-warn); }
+.field.missing label { color: var(--md-warn); }
+.missing-box { background: var(--md-warn-container); color: var(--md-warn); border-radius: 10px; padding: 9px 12px; font-size: 12.5px; font-weight: 700; margin-bottom: 12px; }
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tonal-panel { background: var(--md-surface-container); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
 
